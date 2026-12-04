@@ -1,0 +1,12 @@
+{
+  "timeout": 10000,
+  "reporter": "mochawesome",
+  "reporter-option": [
+    "reportDir=relatorios/mochawesome",
+    "reportFilename=relatorio",
+    "reportTitle=Testes de API - Compras",
+    "reportPageTitle=Testes de API - Compras",
+    "quiet=true",
+    "consoleReporter=spec"
+  ]
+}
