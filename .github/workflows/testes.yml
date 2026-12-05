@@ -1,0 +1,65 @@
+name: Testes
+
+# Roda ao abrir ou reabrir um pull request para a main e a cada novo push nele.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Um push novo no mesmo PR cancela a execução anterior.
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    name: Testes de API
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    # Apenas dados de teste, os mesmos do seed (src/database/seed.js) e do README.
+    env:
+      BASE_URL: http://localhost:3000
+      USER_NAME: Alice Silva
+      USER_EMAIL: alice@example.com
+      USER_PASSWORD: senha123
+      WRONG_PASSWORD: senha-errada
+      NEW_USER_PASSWORD: senha-nova-123
+
+    steps:
+      - name: Clonar o projeto
+        uses: actions/checkout@v7
+
+      - name: Configurar o Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar as dependências
+        run: npm ci
+
+      - name: Iniciar a API
+        run: npm start > api.log 2>&1 &
+
+      - name: Aguardar a API responder em /health
+        run: |
+          for tentativa in $(seq 1 60); do
+            if curl --silent --fail --max-time 1 "$BASE_URL/health" > /dev/null; then
+              echo "API de pé após $tentativa tentativa(s)."
+              exit 0
+            fi
+            echo "Tentativa $tentativa: API ainda não respondeu."
+            sleep 1
+          done
+          echo "::error::A API não respondeu em /health após 60 tentativas."
+          exit 1
+
+      - name: Executar os testes
+        run: npm test
+
+      - name: Mostrar o log da API em caso de falha
+        if: failure()
+        run: cat api.log || true
